@@ -1,0 +1,92 @@
+import { loginBrowser, checkFetch as fetch } from './access-check.ts';
+import { chromium } from 'playwright';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { once } from 'node:events';
+import assert from 'node:assert/strict';
+import { createApp } from '../server/app.ts';
+import { LearningStore } from '../server/store.ts';
+import { EvidenceLibrary } from '../server/evidence.ts';
+import { modes, type PrivateQuestion } from '../shared/types.ts';
+
+mkdirSync('artifacts', { recursive: true });
+const store = new LearningStore(':memory:'), library = new EvidenceLibrary();
+const { app } = createApp(store, library);
+const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+const address = server.address(); assert.ok(address && typeof address !== 'string');
+const base = `http://127.0.0.1:${address.port}`;
+const candidate = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const browser = await chromium.launch({ headless: true, executablePath: existsSync(candidate) ? candidate : undefined });
+const errors: string[] = [], checks: string[] = [];
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'zh-CN' });
+await loginBrowser(context, base, { initialize: true });
+const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
+try {
+  await page.goto(base); await page.getByRole('button', { name: '学习工作台', exact: true }).click(); await page.getByLabel('切换教材章节').selectOption('food-nutrients'); await page.getByRole('heading', { name: library.forModule('food-nutrients').metadata.module.title, exact: true }).waitFor();
+  await page.screenshot({ animations: 'disabled', path: 'artifacts/home-desktop.png', fullPage: true });
+  assert.equal(await page.locator('.mode-card').count(), modes.filter(mode => mode !== 'socratic').length); checks.push('五个教学入口与桌面首页');
+  await page.getByRole('button', { name: /分步讲解.*一步一步理解/ }).click();
+  assert.match(await page.getByRole('textbox', { name: '学习问题' }).inputValue(), /一步一步/); checks.push('功能入口填写对应任务');
+  await page.getByRole('combobox', { name: '学习方式', exact: true }).selectOption('course-qa');
+  await page.getByRole('textbox', { name: '学习问题' }).fill('蛋白质的基本组成单位是什么？请简明回答并附教材依据。');
+  await page.getByRole('button', { name: '发送学习问题' }).click();
+  await page.locator('.live-run .learning-activity').waitFor();
+  await page.locator('.live-run .learning-activity summary').click();
+  await page.locator('.activity-step').first().waitFor({ timeout: 190000 });
+  await page.locator('.live-answer .answer-content').waitFor({ timeout: 190000 });
+  assert.equal(await page.locator('.live-answer .source-chip').count(), 0, '核验完成前不开放引用');
+  await page.screenshot({ animations: 'disabled', path: 'artifacts/stream-desktop.png', fullPage: true });
+  await page.locator('.message:not(.live-answer) .answer-content').waitFor({ timeout: 190000 });
+  assert.ok((await page.locator('.answer-content').textContent())?.includes('氨基酸'));
+  assert.equal(await page.locator('.live-answer').count(), 0);
+  await page.locator('.message .learning-activity summary').click();
+  assert.ok(await page.locator('.activity-step').count() >= 3, '保留真实技能、工具与校验步骤');
+  checks.push('真实正文流式、待核验提示、工具与skill步骤、完成状态');
+  await page.locator('.answer-content .source-chip').first().click();
+  await page.getByRole('dialog').waitFor();
+  assert.match(await page.locator('.evidence-summary').innerText(), /书内 11 页.*PDF 第 31 页/);
+  await page.locator('.pdf-page-view img').waitFor();
+  await page.waitForFunction(() => (document.querySelector('.pdf-page-view img') as HTMLImageElement)?.naturalWidth > 0);
+  assert.match(await page.locator('.pdf-page-view img').getAttribute('src') || '', /\/31.png/);
+  await page.screenshot({ animations: 'disabled', path: 'artifacts/evidence-desktop.png', fullPage: true });
+  await page.keyboard.press('Escape'); checks.push('真实模型答疑、原文摘录与PDF原页弹窗');
+  await page.getByRole('button', { name: '学习记录', exact: true }).click();
+  await page.locator('.record-list button').first().click(); await page.locator('.answer-content').waitFor();
+  await page.reload(); await page.locator('.answer-content').waitFor(); checks.push('学习记录导航与刷新恢复');
+
+  const session = store.createSession('蛋白质', 'self-test');
+  const chunk = library.index.chunks.find(c => c.usable && c.text.includes('组成蛋白质的基本单位是氨基'))!;
+  const questions: PrivateQuestion[] = Array.from({ length: 5 }, (_, i) => ({ type: i < 3 ? 'single' : 'short', topic: '蛋白质',
+    prompt: `第${i + 1}题：蛋白质的基本组成单位是什么？`, ...(i < 3 ? { options: { A: '氨基酸', B: '脂肪酸', C: '单糖', D: '矿物质' } } : {}),
+    answer: i < 3 ? 'A' : '氨基酸', rubric: ['基本单位为氨基酸'], explanation: '根据教材第二章蛋白质段落核对。',
+    citations: [{ sourceId: chunk.id, quote: chunk.text.slice(0, 90) }] }));
+  const quizId = store.createQuiz(session.id, '浏览器交互验证题', questions);
+  store.addMessage(session.id, { role: 'assistant', mode: 'self-test', text: '已生成5道练习。', quizId });
+  await page.evaluate(id => localStorage.setItem(`mindsprout-user:${(window as unknown as { __checkAccountId: string }).__checkAccountId}:zhiyang-session`, id), session.id);
+  await page.reload(); await page.locator('.quiz-card').waitFor();
+  assert.equal(await page.locator('.expected').count(), 0);
+  await page.locator('.option').filter({ hasText: '氨基酸' }).click();
+  await page.getByRole('button', { name: '提交本题' }).click();
+  await page.locator('.feedback').waitFor({ timeout: 190000 });
+  assert.match(await page.locator('.feedback-heading').innerText(), /回答正确/);
+  await page.screenshot({ animations: 'disabled', path: 'artifacts/quiz-feedback-desktop.png', fullPage: true });
+  await page.getByRole('button', { name: '下一题' }).click();
+  assert.equal(await page.locator('.expected').count(), 0); checks.push('固定题浏览器作答、真实模型反馈、下一题答案隐藏');
+
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, locale: 'zh-CN' });
+  await loginBrowser(mobile, base, { initialize: true });
+  const mobilePage = await mobile.newPage(); mobilePage.on('pageerror', e => errors.push(e.message));
+  await mobilePage.goto(base);
+  await mobilePage.getByRole('button', { name: '打开导航', exact: true }).click();
+  await mobilePage.getByLabel('切换教材章节').selectOption('food-nutrients');
+  await mobilePage.getByRole('heading', { name: library.forModule('food-nutrients').metadata.module.title, exact: true }).waitFor();
+  assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  await mobilePage.screenshot({ animations: 'disabled', path: 'artifacts/home-mobile.png', fullPage: true });
+  await mobilePage.getByRole('button', { name: '打开导航' }).click();
+  await mobilePage.locator('.sidebar-chapter-details > summary').click();
+  await mobilePage.locator('.sections button').filter({ hasText: '矿物质' }).click();
+  assert.match(await mobilePage.getByRole('textbox', { name: '学习问题' }).getAttribute('placeholder') || '', /矿物质/);
+  checks.push('390px移动布局、侧栏导航与知识点切换');
+  await mobile.close(); assert.deepEqual(errors, []);
+  writeFileSync('artifacts/browser-check.json', JSON.stringify({ passed: true, checks, errors }, null, 2));
+  console.log(JSON.stringify({ passed: true, checks, errors }));
+} finally { await browser.close(); await new Promise<void>(resolve => server.close(() => resolve())); store.close(); }

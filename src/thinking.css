@@ -1,0 +1,14 @@
+.model-thinking { margin: 12px 0 18px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); min-width: 0; color: var(--text-secondary); }
+.model-thinking > summary { display: flex; align-items: center; gap: 9px; padding: 12px 14px; cursor: pointer; list-style: none; font-size: 13px; }
+.model-thinking > summary::-webkit-details-marker { display: none; }
+.model-thinking > summary:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; border-radius: 9px; }
+.model-thinking > summary > span { flex: 1; }
+.model-thinking > summary small { margin-left: 10px; font-size: 12px; color: var(--muted); }
+.thinking-chevron { flex-shrink: 0; transition: transform .15s; }
+.model-thinking[open] .thinking-chevron { transform: rotate(180deg); }
+.thinking-content { padding: 0 14px 13px; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; }
+.thinking-segment + .thinking-segment { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+.thinking-segment-label { margin: 0 0 7px; color: var(--muted); font-size: 12px; }
+.thinking-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.85; }
+.thinking-note { color: var(--muted); font-size: 12px; line-height: 1.8; margin: 9px 0 0; }
+@media (prefers-reduced-motion: reduce) { .thinking-chevron { transition: none; } }

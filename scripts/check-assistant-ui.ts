@@ -1,0 +1,165 @@
+import { loginBrowser, checkFetch as fetch } from './access-check.ts';
+import { once } from 'node:events';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { chromium } from 'playwright';
+import { createApp } from '../server/app.ts';
+import { LearningStore } from '../server/store.ts';
+import { EvidenceLibrary } from '../server/evidence.ts';
+import type { AssistantRunner, AssistantRun } from '../server/assistant-agent.ts';
+import { assistantDestinations } from '../shared/assistant-guide.ts';
+
+const calls: AssistantRun[] = [];
+const runner: AssistantRunner = { async run(options) {
+  calls.push(options);
+  const slow = options.history.at(-1)!.text.includes('慢慢');
+  const guidance = /系统|第一次/.test(options.history.at(-1)!.text);
+  const answer = guidance ? '可以先选择学习范围，再开始学习和自测。\n\n' + assistantDestinations.map(item => `[打开${item.label}](#xiaoya:${item.id})`).join('\n\n') + '\n\n[无效入口](#xiaoya:delete-all) [伪造路径](/revision) [外部链接](https://example.com)'
+    : slow ? '我会慢慢地想，陪你找到自己的节奏。'.repeat(12) : '当然可以。**先从一小步开始**，给自己留一点休息的时间。\n\n1. 选一个小目标。\n2. 专注学习二十分钟。\n3. 回顾刚才的收获。';
+  for (let i = 0; i < answer.length; i += 5) {
+    options.signal.throwIfAborted(); options.onDelta(answer.slice(i, i + 5));
+    await new Promise(resolve => setTimeout(resolve, slow ? 160 : 25));
+  }
+  if (options.history.at(-1)!.text.includes('失败')) throw new Error('PRIVATE_TEST_FAILURE');
+  return answer;
+} };
+const store = new LearningStore(':memory:'), library = new EvidenceLibrary();
+const { app } = createApp(store, library, undefined, undefined, undefined, undefined, undefined, runner);
+const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+const address = server.address(); assert.ok(address && typeof address !== 'string');
+const base = `http://127.0.0.1:${address.port}`;
+const candidate = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const browser = await chromium.launch({ headless: true, executablePath: existsSync(candidate) ? candidate : undefined });
+const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'zh-CN' });
+await loginBrowser(context, base, { initialize: true });
+const page = await context.newPage(), errors: string[] = [], checks: string[] = [];
+const artifacts = path.resolve('artifacts/xiaoya-assistant'); mkdirSync(artifacts, { recursive: true });
+page.on('pageerror', error => errors.push(error.message));
+async function open() { await page.getByRole('button', { name: '打开小芽助手', exact: true }).click(); await page.getByRole('dialog', { name: '小芽' }).waitFor(); }
+async function send(text: string) { await page.getByRole('textbox', { name: '给小芽的消息' }).fill(text); await page.getByRole('button', { name: '发送给小芽', exact: true }).click(); }
+async function settled() { await page.getByRole('button', { name: '停止小芽回答' }).waitFor({ state: 'hidden' }); }
+try {
+  await page.goto(base); await page.locator('.xiaoya-welcome').waitFor();
+  assert.equal(await page.locator('.xiaoya-panel').count(), 0);
+  await page.screenshot({ animations: 'disabled', path: path.join(artifacts, 'desktop-closed.png') });
+  await open();
+  await page.waitForFunction(() => [...document.querySelectorAll('.xiaoya-panel img')].every(node => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0));
+  assert.equal(await page.getByLabel('结合当前章节').isDisabled(), true);
+  await page.screenshot({ animations: 'disabled', path: path.join(artifacts, 'desktop-open.png') });
+  await send('给我一点鼓励');
+  await page.locator('.xiaoya-live').waitFor();
+  assert.ok(await page.locator('.xiaoya-widget').evaluate(node => node.classList.contains('is-thinking')));
+  await settled(); assert.equal(calls[0].background, undefined);
+  assert.ok(await page.locator('.xiaoya-message.assistant strong').count());
+  checks.push('点击展开、安静陪伴、文字流式、思考状态、Markdown');
+  await page.screenshot({ animations: 'disabled', path: path.join(artifacts, 'desktop-chat.png') });
+  await page.reload(); await page.getByRole('button', { name: '打开小芽助手', exact: true }).waitFor();
+  assert.equal(await page.locator('.xiaoya-welcome').count(), 0);
+  await open(); await page.getByText('给我一点鼓励', { exact: true }).waitFor();
+  checks.push('刷新恢复聊天，欢迎语仅首次显示');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.getByRole('button', { name: '打开小芽助手', exact: true }).evaluate(node => node === document.activeElement), true);
+  await page.getByRole('button', { name: '学习工作台', exact: true }).click();
+  await page.getByLabel('切换教材章节').selectOption(library.metadata.module.id);
+  await open(); await page.getByLabel('结合当前章节').check();
+  await send('蛋白质是什么？'); await settled();
+  assert.ok(calls.at(-1)!.background?.includes('excerpts'));
+  assert.equal(calls.at(-1)!.history.length, 3);
+  checks.push('独立连续对话，手动结合教材摘录与当前章节');
+  await send('请慢慢地解释'); await page.locator('.xiaoya-live').waitFor();
+  await page.getByRole('button', { name: '停止小芽回答' }).click(); await settled();
+  await page.getByText('已停止回答', { exact: true }).waitFor();
+  checks.push('停止生成并保留部分回答');
+  await send('测试失败'); await settled();
+  await page.locator('.xiaoya-error').waitFor();
+  assert.ok(!(await page.locator('.xiaoya-panel').innerText()).includes('PRIVATE_TEST_FAILURE'));
+  checks.push('失败提示可重试，错误不泄露内部信息');
+  await page.getByRole('button', { name: '清空小芽聊天' }).click();
+  await page.getByRole('button', { name: '保留', exact: true }).click();
+  assert.ok(await page.locator('.xiaoya-message').count());
+  await page.getByRole('button', { name: '清空小芽聊天' }).click();
+  await page.getByRole('button', { name: '确认清空', exact: true }).click();
+  await page.locator('.xiaoya-empty').waitFor();
+  assert.deepEqual(store.listSessions(), []);
+  checks.push('清空二次确认，通用聊天不进入课程记录');
+  await page.getByRole('button', { name: '这个系统能做什么？', exact: true }).click();
+  await page.locator('.xiaoya-live .xiaoya-entry').first().waitFor();
+  assert.equal(await page.locator('.xiaoya-live .xiaoya-entry').first().isDisabled(), true);
+  await settled();
+  assert.equal(await page.locator('.xiaoya-entry').count(), assistantDestinations.length);
+  assert.equal(await page.locator('.xiaoya-panel a[href="/revision"]').count(), 0);
+  assert.equal(await page.locator('.xiaoya-panel button:has-text("无效入口")').count(), 0);
+  await page.reload(); await open();
+  await page.getByRole('button', { name: '打开复习中心', exact: true }).click();
+  await page.locator('.view-revision').waitFor();
+  assert.equal(await page.locator('.xiaoya-panel').isVisible(), true);
+  await send('我现在在哪个页面？'); await settled();
+  assert.match(calls.at(-1)!.guide!, /"currentPage":"复习中心"/);
+  assert.equal(calls.at(-1)!.background, undefined);
+  for (const target of assistantDestinations.filter(item => !['settings', 'account', 'users', 'textbook', 'search', 'revision'].includes(item.id))) {
+    await page.getByRole('button', { name: `打开${target.label}`, exact: true }).click();
+    await page.locator(`.view-${target.id}`).waitFor();
+  }
+  await page.locator('.xiaoya-panel').getByRole('button', { name: '打开设置', exact: true }).click();
+  await page.getByRole('dialog', { name: '设置', exact: true }).waitFor();
+  await page.getByRole('button', { name: '关闭设置', exact: true }).click();
+  await page.locator('.xiaoya-panel').getByRole('button', { name: '打开我的账号', exact: true }).click();
+  await page.getByRole('dialog', { name: '我的账号', exact: true }).waitFor();
+  await page.getByRole('button', { name: '关闭我的账号', exact: true }).click();
+  await page.getByRole('button', { name: '打开账号管理', exact: true }).click();
+  await page.getByRole('dialog', { name: '账号管理', exact: true }).waitFor();
+  await page.getByRole('button', { name: '关闭账号管理', exact: true }).click();
+  await page.getByRole('button', { name: '打开教材阅读', exact: true }).click();
+  await page.getByRole('button', { name: '关闭原文', exact: true }).waitFor();
+  await page.getByRole('button', { name: '关闭原文', exact: true }).click();
+  await page.getByRole('button', { name: '关闭原文', exact: true }).waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: '打开搜索教材', exact: true }).click();
+  await page.locator('.view-overview').waitFor();
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === '全书搜索');
+  checks.push('系统快捷问题、所有入口跳转、历史入口恢复、位置更新、生成中禁用、无效链接拦截');
+  await page.screenshot({ animations: 'disabled', path: path.join(artifacts, 'desktop-guide.png') });
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open();
+  await page.screenshot({ animations: 'disabled', path: path.join(artifacts, 'mobile-open.png') });
+  const box = await page.locator('.xiaoya-panel').boundingBox();
+  assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= 390 && box.y + box.height <= 844);
+  assert.equal(await page.locator('body').evaluate(node => node.scrollWidth <= innerWidth), true);
+  await page.getByRole('textbox', { name: '给小芽的消息' }).fill('第一行');
+  await page.getByRole('textbox', { name: '给小芽的消息' }).press('Shift+Enter');
+  await page.getByRole('textbox', { name: '给小芽的消息' }).press('x');
+  assert.match(await page.getByRole('textbox', { name: '给小芽的消息' }).inputValue(), /\n/);
+  await page.getByRole('button', { name: '收起小芽聊天' }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await page.locator('.xiaoya-launcher img').evaluate(node => getComputedStyle(node).animationName), 'none');
+  checks.push('手机布局不溢出，Shift+Enter 换行，减少动态效果偏好');
+  await open();
+  await page.getByRole('button', { name: '打开复习中心', exact: true }).click();
+  await page.locator('.view-revision').waitFor();
+  await page.locator('.xiaoya-panel').waitFor({ state: 'hidden' });
+  await open(); await page.getByRole('button', { name: '打开复习中心', exact: true }).waitFor();
+  await page.screenshot({ animations: 'disabled', path: path.join(artifacts, 'mobile-guide.png') });
+  checks.push('手机点击入口后收起，再打开保留聊天');
+  // A deliberately forged model link must not expose administrator actions to a learner.
+  const studentContext = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    const response = await studentContext.request.post(base + '/api/auth/register', { data: { username: 'guide_student_ui', password: 'isolated-guide-password', displayName: '引导验收学习者' } });
+    assert.equal(response.status(), 201);
+    const student = await studentContext.newPage(); await student.goto(base);
+    await student.getByRole('button', { name: '打开小芽助手', exact: true }).click();
+    await student.getByRole('button', { name: '这个系统能做什么？', exact: true }).click();
+    await student.getByRole('button', { name: '停止小芽回答' }).waitFor({ state: 'hidden' });
+    await student.getByRole('button', { name: '打开复习中心', exact: true }).waitFor();
+    assert.equal(await student.getByRole('button', { name: '打开账号管理', exact: true }).count(), 0);
+    assert.equal(await student.getByRole('button', { name: '打开教材导入', exact: true }).count(), 0);
+    assert.equal(await student.getByRole('button', { name: '打开图表与公式复核', exact: true }).count(), 0);
+    assert.doesNotMatch(calls.at(-1)!.guide!, /#xiaoya:(users|imports|reviews)/);
+    await student.getByRole('button', { name: '打开复习中心', exact: true }).click();
+    await student.locator('.view-revision').waitFor();
+    checks.push('普通用户可导航学习功能，模型伪造的管理员入口不可点击');
+  } finally { await studentContext.close(); }
+  assert.deepEqual(errors, []);
+  writeFileSync(path.join(artifacts, 'checks.json'), JSON.stringify({ checks, errors }, null, 2));
+  console.log(JSON.stringify({ checks, errors, screenshots: artifacts }, null, 2));
+} finally { await browser.close(); server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); store.close(); }

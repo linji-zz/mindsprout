@@ -1,0 +1,24 @@
+/* Sizes are measured from the complete book, independent of the selected chapter. */
+.chapter-browser .chapter-hero.hero { height: var(--chapter-hero-height, auto); }
+.chapter-browser .hero-copy { display: flex; flex-direction: column; height: 100%; }
+.chapter-browser .hero-copy > * { flex-shrink: 0; }
+.chapter-browser .continue-learning { margin-top: auto; }
+.chapter-browser .chapter-focus { margin-top: 0; }
+/* Long knowledge-point names keep the compact card height; the full name remains in the topic panel. */
+.chapter-browser .chapter-focus strong {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chapter-size-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout style;
+}

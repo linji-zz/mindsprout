@@ -1,0 +1,69 @@
+/* Shared heading hierarchy for the five personal learning pages.
+   Keep selectors tied to UI roles: dates, metrics, dialogs and Markdown
+   deliberately retain their own typography. Load after page styles. */
+.study-workspace,
+.records-view {
+  --learning-heading-page-size: 36px;
+  --learning-heading-section-size: 22px;
+  --learning-heading-card-size: 16px;
+  --learning-heading-weight: 600;
+  --learning-heading-sans: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+}
+
+/* Page titles */
+.study-workspace > .study-heading h1,
+.records-view > h1 {
+  font: var(--learning-heading-weight) var(--learning-heading-page-size)/1.4 var(--serif);
+  color: var(--ink);
+  letter-spacing: 0;
+}
+
+/* Section titles, including expandable sections and the inline plan editor */
+.study-workspace .study-section-title > h2,
+.study-workspace .study-plan-editor > h2,
+.study-workspace .revision-center h2,
+.study-workspace .rv-disclosure > summary > span,
+.study-workspace .notebook-section-heading h2,
+.study-workspace .an-panel-heading h2,
+.study-workspace .an-details > summary strong,
+.study-workspace .an-unlinked > summary,
+.records-view .lr-continue h2,
+.records-view .lr-history-heading h2 {
+  font: var(--learning-heading-weight) var(--learning-heading-section-size)/1.5 var(--serif);
+  color: var(--ink);
+  letter-spacing: 0;
+}
+
+/* Counts beside disclosure titles remain small sans-serif labels. */
+.study-workspace .rv-disclosure > summary > span > small {
+  font: 400 11px/1.65 var(--learning-heading-sans);
+}
+
+/* Card titles can be headings, button text or strong elements. */
+.study-workspace .study-plan-list h2,
+.study-workspace .study-task-list h3,
+.study-workspace .rv-task h3,
+.study-workspace .rv-chart h3,
+.study-workspace .rv-history-card h3,
+.study-workspace .rv-empty h3,
+.study-workspace .notebook-card h3,
+.study-workspace .notebook-empty h3,
+.study-workspace .an-scope-title strong,
+.study-workspace .an-mobile-topics h3,
+.study-workspace .an-unlinked h3,
+.study-workspace .an-onboarding strong,
+.records-view .lr-resume > strong,
+.records-view .records-dashboard .record-copy strong,
+.records-view .records-dashboard .empty-state h3 {
+  font: var(--learning-heading-weight) var(--learning-heading-card-size)/1.65 var(--learning-heading-sans);
+  color: var(--ink);
+  letter-spacing: 0;
+}
+
+@media (max-width: 760px) {
+  .study-workspace,
+  .records-view {
+    --learning-heading-page-size: 28px;
+    --learning-heading-section-size: 20px;
+  }
+}

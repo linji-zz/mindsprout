@@ -1,0 +1,72 @@
+.record-toolbar { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.record-search { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 11px 14px; color: var(--text-secondary); background: var(--surface); }
+.record-search:focus-within { border-color: var(--gold); box-shadow: 0 0 0 2px #a68b5010; }
+.record-search input { width: 100%; min-width: 0; border: 0; outline: none; background: transparent; font-size: 14px; color: var(--ink); }
+.record-search input::placeholder { color: var(--muted); }
+.record-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 43px; padding: 9px 15px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 14px; }
+.record-danger { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 43px; padding: 9px 15px; border: 1px solid var(--danger-border); border-radius: 6px; background: var(--danger-soft); color: var(--danger); font-size: 14px; }
+.record-secondary:hover:not(:disabled) { background: var(--surface-muted); border-color: var(--line); }
+.record-manage.active { background: var(--mint); border-color: var(--accent-border); }
+.record-danger { background: #a14538; border-color: var(--danger-border); color: #ffffff; }
+.record-danger:hover:not(:disabled) { background: #85392e; }
+.record-selection-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 15px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); font-size: 14px; color: var(--ink); }
+.record-selection-bar > label { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.record-selection-bar > span { margin-left: auto; }
+.learning-records input[type=checkbox] { accent-color: var(--green); width: 18px; height: 18px; flex-shrink: 0; cursor: pointer; }
+.record-result-summary { min-height: 28px; margin: 12px 0; color: var(--text-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.record-card { display: flex; align-items: center; flex-wrap: wrap; gap: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); transition: border-color 160ms, background 160ms; }
+.record-card:hover { border-color: var(--line); }
+.record-card.selected { background: var(--mint); border-color: var(--accent-border); }
+.record-checkbox { display: grid; place-items: center; align-self: stretch; padding: 16px; cursor: pointer; }
+.record-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 17px; padding: 22px; text-align: left; color: var(--ink); background: transparent; border: 0; border-radius: 6px; }
+.record-checkbox + .record-open { padding-left: 0; }
+.record-open .record-icon { flex-shrink: 0; }
+.record-copy { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
+.record-copy strong { overflow-wrap: anywhere; }
+.record-copy .record-chapter { display: block; overflow-wrap: anywhere; }
+.record-mode { font-size: 14px; color: var(--muted); }
+.record-open time { flex-shrink: 0; white-space: nowrap; }
+.record-open > svg { flex-shrink: 0; color: var(--text-secondary); }
+.record-actions { display: flex; align-items: center; gap: 4px; border-left: 1px solid var(--line); margin-right: 14px; padding-left: 10px; }
+.record-action { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 9px; font-size: 13px; border-radius: 5px; color: var(--text-secondary); }
+.record-action:hover:not(:disabled) { background: var(--paper); }
+.record-action.delete { color: var(--danger); }
+.record-action.delete:hover:not(:disabled) { background: var(--danger-soft); }
+.record-dialog { width: min(510px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); margin: auto; padding: 25px; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: 0 24px 90px #20351c30; }
+.record-dialog::backdrop { background: #172a206b; backdrop-filter: blur(4px); }
+.record-dialog > header { display: flex; align-items: center; gap: 16px; justify-content: space-between; margin-bottom: 22px; }
+.record-dialog h2 { font-family: var(--serif); font-size: 23px; line-height: 1.5; margin: 0; color: var(--ink); }
+.record-dialog footer { display: flex; gap: 12px; justify-content: flex-end; margin-top: 25px; }
+.record-dialog footer .primary { display: inline-flex; gap: 8px; align-items: center; font-size: 14px; padding: 9px 15px; }
+.record-title-field { display: flex; flex-direction: column; gap: 10px; font-size: 14px; color: var(--text-secondary); }
+.record-title-field input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: var(--ink); font-size: 16px; }
+.record-dialog-note { color: var(--muted); font-size: 13px; line-height: 1.9; margin-top: 12px; }
+.record-dialog-note > span { display: block; text-align: right; }
+.record-delete-titles { max-height: 150px; overflow-y: auto; padding: 12px 15px 12px 34px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 14px; }
+.record-delete-titles li { overflow-wrap: anywhere; }
+.record-delete-impact { font-size: 14px; line-height: 1.9; color: var(--danger); margin: 18px 0; }
+.record-delete-impact ul { padding-left: 22px; }
+.record-error { color: var(--danger); font-size: 14px; line-height: 1.8; padding: 10px 13px; background: var(--danger-soft); border-radius: 5px; margin-top: 12px; }
+.learning-records .empty-state .record-secondary { margin-inline: auto; }
+@media (max-width: 900px) {
+  .record-actions { flex-basis: 100%; justify-content: flex-end; margin: 0 16px; padding: 5px 0; border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 760px) {
+  .record-toolbar { gap: 8px; align-items: stretch; }
+  .record-search { gap: 7px; padding: 10px; }
+  .record-search input { font-size: 16px; }
+  .record-manage { flex-shrink: 0; padding-inline: 10px; }
+  .record-manage svg { display: none; }
+  .record-selection-bar { gap: 10px; padding: 12px; }
+  .record-selection-bar > label { font-size: 13px; }
+  .record-selection-bar > span { font-size: 13px; }
+  .record-selection-bar .record-danger { margin-left: auto; }
+  .record-open { padding: 16px 13px; gap: 10px; }
+  .record-open .record-icon { display: none; }
+  .record-copy strong { font-size: 17px; }
+  .record-open time { font-size: 12px; }
+  .record-checkbox { padding: 13px; }
+  .record-actions { flex-basis: 100%; margin-inline: 13px; }
+  .record-dialog { padding: 20px; }
+  .record-dialog h2 { font-size: 21px; }
+}

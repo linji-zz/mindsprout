@@ -1,0 +1,10 @@
+import { once } from 'node:events';
+import { createApp } from '../server/app.ts';
+import { LearningStore } from '../server/store.ts';
+import { EvidenceLibrary } from '../server/evidence.ts';
+import { StudyFixtureAgent } from '../tests/study-fixture.ts';
+const store=new LearningStore(':memory:'),library=new EvidenceLibrary();
+const local=createApp(store,library,new StudyFixtureAgent(library,store));
+const server=local.app.listen(0,'127.0.0.1');await once(server,'listening');
+console.log(JSON.stringify({base:`http://127.0.0.1:${(server.address() as {port:number}).port}`,isolated:true}));
+process.on('SIGINT',()=>{local.speech.close();server.closeAllConnections();server.close(()=>{store.close();process.exit(0);});});

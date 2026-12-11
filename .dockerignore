@@ -1,0 +1,17 @@
+node_modules
+dist
+.git
+.codegraph
+.vscode
+Key
+.env
+.env.*
+artifacts
+data
+!data/course
+!data/course/**
+.deploy
+!.deploy/seed
+!.deploy/seed/learning.sqlite
+.vercel
+**/__pycache__

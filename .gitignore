@@ -1,0 +1,23 @@
+# Local credentials
+/Key/
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+/data/
+/artifacts/
+__pycache__/
+*.tsbuildinfo
+.deploy/
+.vercel/
+
+# Local textbook, account data, and operating-system files
+/原始教材/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+.DS_Store
+__MACOSX/
+*.log
